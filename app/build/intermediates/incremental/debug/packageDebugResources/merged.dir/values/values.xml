@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="ic_launcher_background">#6200EE</color>
-    <string name="app_name">Movies App</string>
-    <string name="favorites_title">Избранное</string>
-    <string name="movies_title">Фильмы</string>
-    <string name="search_title">Поиск</string>
-    <style name="Theme.MoviesApp" parent="android:Theme.Material.Light.NoActionBar"/>
-</resources>
