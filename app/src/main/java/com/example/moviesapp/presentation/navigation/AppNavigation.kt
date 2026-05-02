@@ -12,6 +12,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.NavType
 import com.example.moviesapp.presentation.details.FilmDetailsScreen
+import com.example.moviesapp.presentation.details.FilmDetailsViewModel
 import com.example.moviesapp.presentation.favorites.FavoritesScreen
 import com.example.moviesapp.presentation.films.FilmsScreen
 import com.example.moviesapp.presentation.search.SearchScreen
@@ -75,9 +76,11 @@ fun AppNavigation(
                         animationSpec = tween(300)
                     )
                 }
-            ) {
+            ) { backStackEntry ->
+                val filmId = backStackEntry.arguments?.getString("filmId") ?: ""
                 FilmDetailsScreen(
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = { navController.popBackStack() },
+                    viewModel = FilmDetailsViewModel(filmId)
                 )
             }
         }
