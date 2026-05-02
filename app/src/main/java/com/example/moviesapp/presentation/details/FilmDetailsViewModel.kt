@@ -1,28 +1,26 @@
 package com.example.moviesapp.presentation.details
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.moviesapp.data.model.Film
-import com.example.moviesapp.data.repository.FilmRepository
+import com.example.moviesapp.data.repository.MovieRepositoryImpl
+import com.example.moviesapp.domain.repository.MovieRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class FilmDetailsViewModel(
-    savedStateHandle: SavedStateHandle
+    private val movieId: String,
+    private val repository: MovieRepository = MovieRepositoryImpl()
 ) : ViewModel() {
-
-    private val repository = FilmRepository()
 
     private val _film = MutableStateFlow<Film?>(null)
     val film: StateFlow<Film?> = _film.asStateFlow()
 
     init {
-        val filmId = savedStateHandle.get<String>("filmId")
-        filmId?.let { loadFilm(it) }
-    }
-
-    private fun loadFilm(id: String) {
-        _film.value = repository.getFilmById(id)
+        viewModelScope.launch {
+            _film.value = repository.getFilmById(movieId)
+        }
     }
 }
