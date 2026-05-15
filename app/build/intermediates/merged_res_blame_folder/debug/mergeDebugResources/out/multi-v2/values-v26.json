@@ -1,0 +1,20 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.example.moviesapp-mergeDebugResources-71:/values-v26/values-v26.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\vladb\\Desktop\\gradle-8.5\\caches\\8.11.1\\transforms\\0c353a5eede114035547f25b6e039f3b\\transformed\\appcompat-1.6.1\\res\\values-v26\\values-v26.xml",
+                    "from": {
+                        "startLines": "2,3,4,8,12,16",
+                        "startColumns": "4,4,4,4,4,4",
+                        "startOffsets": "55,130,217,381,557,796",
+                        "endLines": "2,3,7,11,15,16",
+                        "endColumns": "74,86,12,12,12,92",
+                        "endOffsets": "125,212,376,552,791,884"
+                    }
+                }
+            ]
+        }
+    ]
+}

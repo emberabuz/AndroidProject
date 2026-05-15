@@ -1,21 +1,12 @@
 package com.example.moviesapp.data.model
 
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-
-@Serializable
 data class Film(
     val id: String,
-    val type: String,
-    @SerialName("primaryTitle")
+    val type: String = "movie",
     val title: String,
-    @SerialName("originalTitle")
     val originalTitle: String? = null,
-    @SerialName("primaryImage")
     val image: Image? = null,
-    @SerialName("startYear")
     val year: Int? = null,
-    @SerialName("runtimeSeconds")
     val runtimeSeconds: Int? = null,
     val genres: List<String>? = null,
     val rating: Rating? = null,
@@ -23,9 +14,7 @@ data class Film(
     val directors: List<Person>? = null,
     val writers: List<Person>? = null,
     val stars: List<Person>? = null,
-    @SerialName("originCountries")
     val countries: List<Country>? = null,
-    @SerialName("spokenLanguages")
     val languages: List<Language>? = null
 ) {
     val runtimeFormatted: String
@@ -51,45 +40,30 @@ data class Film(
         get() = countries?.joinToString(", ") { it.name } ?: "N/A"
 }
 
-@Serializable
 data class Image(
     val url: String,
     val width: Int? = null,
     val height: Int? = null
 )
 
-@Serializable
 data class Rating(
-    @SerialName("aggregateRating")
     val aggregateRating: Double,
-    @SerialName("voteCount")
     val voteCount: Int
 )
 
-@Serializable
 data class Person(
     val id: String,
-    @SerialName("displayName")
     val displayName: String,
-    @SerialName("primaryImage")
     val image: Image? = null,
-    @SerialName("primaryProfessions")
     val professions: List<String>? = null
 )
 
-@Serializable
 data class Country(
     val code: String,
     val name: String
 )
 
-@Serializable
 data class Language(
     val code: String,
     val name: String
-)
-
-@Serializable
-data class FilmSearchResponse(
-    val titles: List<Film>
 )

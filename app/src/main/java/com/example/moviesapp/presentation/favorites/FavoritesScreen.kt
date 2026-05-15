@@ -1,45 +1,59 @@
 package com.example.moviesapp.presentation.favorites
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.example.moviesapp.data.room.AppDatabase
+import com.example.moviesapp.data.repository.FavoritesRepositoryImpl
+import kotlinx.coroutines.launch
 
 @Composable
 fun FavoritesScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.Favorite,
-            contentDescription = null,
-            modifier = Modifier.size(80.dp),
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-        )
+    val context = LocalContext.current
+    val db = remember { AppDatabase.getDatabase(context) }
+    val repository = remember { FavoritesRepositoryImpl(db) }
+    val viewModel: FavoritesViewModel = viewModel(factory = FavoritesViewModel.provideFactory(repository))
+    val favorites by viewModel.favorites.collectAsState()
+    val coroutineScope = rememberCoroutineScope() // <-- вынесли сюда
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Избранное",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = "Здесь будут избранные фильмы.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+    if (favorites.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Нет избранных фильмов")
+        }
+    } else {
+        LazyColumn {
+            items(favorites, key = { it.filmId }) { fav ->
+                Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                    Row(modifier = Modifier.padding(8.dp)) {
+                        AsyncImage(
+                            model = fav.posterUrl,
+                            contentDescription = fav.title,
+                            modifier = Modifier.size(80.dp, 120.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(fav.title, style = MaterialTheme.typography.titleMedium)
+                            fav.year?.let { Text("Год: $it") }
+                            fav.rating?.let { Text("Рейтинг: $it") }
+                        }
+                        Button(onClick = {
+                            coroutineScope.launch {
+                                viewModel.removeFromFavorites(fav.filmId)
+                            }
+                        }) {
+                            Text("Удалить")
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -4,62 +4,103 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.example.moviesapp.data.datastore.SettingsDataStore
 import com.example.moviesapp.data.model.Film
+import com.example.moviesapp.data.room.AppDatabase
+import com.example.moviesapp.data.room.FavoriteMovie
+import com.example.moviesapp.data.repository.FavoritesRepositoryImpl
+import com.example.moviesapp.data.repository.MovieRepositoryImpl
+import kotlinx.coroutines.launch
+import android.widget.Toast
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilmsScreen(
     onFilmClick: (String) -> Unit,
-    viewModel: FilmsViewModel = viewModel()
+    onSettingsClick: () -> Unit
 ) {
-    val films by viewModel.films.collectAsState()
-    var searchQuery by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val dataStore = remember { SettingsDataStore(context) }
+    val repository = remember { MovieRepositoryImpl() }
+    val viewModel: FilmsViewModel = viewModel(factory = FilmsViewModel.provideFactory(repository, dataStore))
+    val uiState by viewModel.uiState.collectAsState()
+    val isFilterChanged by viewModel.isFilterChanged.collectAsState()
 
-    val filteredFilms = if (searchQuery.isBlank()) films
-    else films.filter {
-        it.title.contains(searchQuery, ignoreCase = true) ||
-                (it.originalTitle?.contains(searchQuery, ignoreCase = true) == true)
-    }
+    // Для добавления в избранное
+    val db = remember { AppDatabase.getDatabase(context) }
+    val favoritesRepository = remember { FavoritesRepositoryImpl(db) }
+    val coroutineScope = rememberCoroutineScope()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        Text(
-            text = "Топ фильмов",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            label = { Text("Поиск фильма") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(filteredFilms, key = { it.id }) { film ->
-                FilmItem(
-                    film = film,
-                    onClick = { onFilmClick(film.id) }
-                )
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Фильмы") },
+                actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        BadgedBox(badge = { if (isFilterChanged) Badge() }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Настройки")
+                        }
+                    }
+                    IconButton(onClick = { viewModel.loadFilmsSorted("startYear desc") }) {
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Сортировать по году")
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            when (val state = uiState) {
+                is FilmsUiState.Loading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                is FilmsUiState.Success -> {
+                    LazyColumn {
+                        items(state.films, key = { it.id }) { film ->
+                            FilmItem(
+                                film = film,
+                                onClick = { onFilmClick(film.id) },
+                                onFavoriteClick = {
+                                    Toast.makeText(context, "Добавлено: ${film.title}", Toast.LENGTH_SHORT).show()
+                                    coroutineScope.launch {
+                                        val favorite = FavoriteMovie(
+                                            filmId = film.id,
+                                            title = film.title,
+                                            posterUrl = film.image?.url,
+                                            year = film.year,
+                                            rating = film.rating?.aggregateRating,
+                                            genres = film.genres?.joinToString(",")
+                                        )
+                                        favoritesRepository.addToFavorites(favorite)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+                is FilmsUiState.Error -> {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(text = "Ошибка: ${state.message}")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Button(onClick = { viewModel.loadFilms() }) {
+                            Text("Повторить")
+                        }
+                    }
+                }
             }
         }
     }
@@ -68,78 +109,28 @@ fun FilmsScreen(
 @Composable
 private fun FilmItem(
     film: Film,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onFavoriteClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            .padding(8.dp)
+            .clickable(onClick = onClick)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp)
-        ) {
+        Row(modifier = Modifier.padding(8.dp)) {
             AsyncImage(
                 model = film.image?.url,
-                contentDescription = "Постер ${film.title}",
-                modifier = Modifier
-                    .width(80.dp)
-                    .height(120.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-                contentScale = ContentScale.Crop
+                contentDescription = film.title,
+                modifier = Modifier.size(80.dp, 120.dp)
             )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .align(Alignment.CenterVertically)
-            ) {
-                Text(
-                    text = film.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                val yearGenre = buildString {
-                    film.year?.let { append(it) }
-                    if (film.genres?.isNotEmpty() == true) {
-                        if (isNotEmpty()) append(" • ")
-                        append(film.genresFormatted)
-                    }
-                }
-
-                Text(
-                    text = yearGenre.ifEmpty { "N/A" },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "⭐ ${film.ratingFormatted}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Text(
-                        text = film.runtimeFormatted,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = film.title, style = MaterialTheme.typography.titleMedium)
+                film.year?.let { Text(text = it.toString()) }
+            }
+            IconButton(onClick = onFavoriteClick) {
+                Icon(Icons.Default.FavoriteBorder, contentDescription = "В избранное")
             }
         }
     }
